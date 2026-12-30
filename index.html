@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Wrapped</title>
+  <style>
+    :root {
+      --bg-gradient: linear-gradient(145deg, #191414, #1db954);
+      --text-color: #ffffff;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      background: #0d0d0d;
+      color: var(--text-color);
+    }
+
+    #app {
+      position: relative;
+      width: 100%;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      background: var(--bg-gradient);
+      transition: background 0.8s ease;
+      padding: calc(env(safe-area-inset-top) + 64px) 28px calc(env(safe-area-inset-bottom) + 40px);
+      overflow: hidden;
+    }
+
+    /* Arka plan yumuşak hareketli ışıklar */
+    .blob {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(70px);
+      opacity: 0.35;
+      pointer-events: none;
+      animation: float 9s ease-in-out infinite alternate;
+    }
+    .blob-1 {
+      width: 260px;
+      height: 260px;
+      background: rgba(255, 255, 255, 0.35);
+      top: -60px;
+      right: -80px;
+    }
+    .blob-2 {
+      width: 300px;
+      height: 300px;
+      background: rgba(0, 0, 0, 0.35);
+      bottom: -80px;
+      left: -80px;
+      animation-delay: -4s;
+    }
+
+    @keyframes float {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(24px, 32px) scale(1.12); }
+    }
+
+    /* Üst ilerleme çubukları */
+    .progress-wrapper {
+      position: fixed;
+      top: calc(env(safe-area-inset-top) + 14px);
+      left: 12px;
+      right: 12px;
+      display: flex;
+      gap: 4px;
+      z-index: 20;
+    }
+
+    .progress-segment {
+      flex: 1;
+      height: 3px;
+      background: rgba(255, 255, 255, 0.28);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      width: 0%;
+      height: 100%;
+      background: #ffffff;
+      border-radius: 99px;
+    }
+
+    /* Üst sağ kontrol (ses aç/kapa) */
+    .top-controls {
+      position: fixed;
+      top: calc(env(safe-area-inset-top) + 28px);
+      right: 16px;
+      display: flex;
+      gap: 10px;
+      z-index: 25;
+    }
+
+    .icon-btn {
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 99px;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      cursor: pointer;
+    }
+
+    /* Slayt içeriği */
+    .slide-content {
+      position: relative;
+      z-index: 5;
+      max-width: 520px;
+      width: 100%;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+      opacity: 0;
+      transform: translateY(22px) scale(0.97);
+    }
+
+    .slide-content.active {
+      animation: slideIn 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes slideIn {
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .slide-tag {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      opacity: 0.82;
+    }
+
+    .slide-big {
+      font-size: clamp(46px, 14vw, 76px);
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -0.03em;
+    }
+
+    .slide-title {
+      font-size: clamp(28px, 7.5vw, 40px);
+      font-weight: 800;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+    }
+
+    .slide-text {
+      font-size: clamp(16px, 4.4vw, 20px);
+      line-height: 1.55;
+      font-weight: 500;
+      opacity: 0.94;
+      white-space: pre-line;
+    }
+
+    /* Dokunma alanları */
+    .tap-zone {
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      z-index: 10;
+    }
+    #tap-left {
+      left: 0;
+      width: 32%;
+    }
+    #tap-right {
+      right: 0;
+      width: 68%;
+    }
+
+    /* Başlangıç & Bitiş ekranı */
+    .overlay-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: radial-gradient(circle at top, #1f1f1f 0%, #090909 100%);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 32px;
+      gap: 20px;
+      transition: opacity 0.45s ease;
+    }
+
+    .overlay-screen.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .overlay-title {
+      font-size: clamp(30px, 8vw, 44px);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .overlay-sub {
+      font-size: 16px;
+      opacity: 0.78;
+      max-width: 320px;
+      line-height: 1.5;
+    }
+
+    .primary-btn {
+      margin-top: 8px;
+      padding: 15px 36px;
+      border-radius: 99px;
+      border: none;
+      background: #1db954;
+      color: #090909;
+      font-size: 17px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 10px 30px rgba(29, 185, 84, 0.35);
+    }
+
+    .primary-btn:active {
+      transform: scale(0.96);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- İsteğe bağlı müzik: repoya muzik.mp3 eklersen otomatik çalar -->
+  <audio id="bg-music" src="muzik.mp3" loop preload="auto"></audio>
+
+  <!-- Başlangıç ekranı (iPhone'da sesin çalışması için gerekli) -->
+  <div id="start-screen" class="overlay-screen">
+    <div class="overlay-title">Hazır mısın?</div>
+    <div class="overlay-sub">Yaklaşık 3 dakikalık küçük bir özet. Sol/sağ dokunarak geçebilir, basılı tutup durdurabilirsin.</div>
+    <button id="start-btn" class="primary-btn">Başla</button>
+  </div>
+
+  <!-- Bitiş ekranı -->
+  <div id="end-screen" class="overlay-screen hidden">
+    <div class="overlay-title">Hepsi bu kadardı</div>
+    <div class="overlay-sub">İstersen en baştan tekrar izleyebilirsin.</div>
+    <button id="replay-btn" class="primary-btn">Tekrar İzle</button>
+  </div>
+
+  <!-- Ana hikaye alanı -->
+  <main id="app">
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+
+    <div id="progress-wrapper" class="progress-wrapper"></div>
+
+    <div class="top-controls">
+      <button id="mute-btn" class="icon-btn">Ses: Açık</button>
+    </div>
+
+    <div id="slide-content" class="slide-content">
+      <div id="slide-tag" class="slide-tag"></div>
+      <div id="slide-big" class="slide-big"></div>
+      <h1 id="slide-title" class="slide-title"></h1>
+      <p id="slide-text" class="slide-text"></p>
+    </div>
+
+    <div id="tap-left" class="tap-zone"></div>
+    <div id="tap-right" class="tap-zone"></div>
+  </main>
+
+  <script>
+    // =====================================================
+    // BURAYI DÜZENLE: Tüm yazılar, süreler ve renkler burada
+    // Toplam süre: 180 saniye (3 dakika)
+    // =====================================================
+    const SLIDES = [
+      {
+        duration: 12,
+        bg: "linear-gradient(145deg, #0f2027, #203a43, #2c5364)",
+        tag: "BÖLÜM 01",
+        big: "",
+        title: "Başlık 1",
+        text: "İlk slaytın yazısını buraya yaz."
+      },
+      {
+        duration: 15,
+        bg: "linear-gradient(145deg, #4b1248, #f0c27b)",
+        tag: "BÖLÜM 02",
+        big: "365",
+        title: "Sayısal / Vurgu Slaytı",
+        text: "Büyük sayı yerine istediğin kelimeyi de yazabilirsin, boş bırakırsan görünmez."
+      },
+      {
+        duration: 16,
+        bg: "linear-gradient(145deg, #1d4350, #a43931)",
+        tag: "BÖLÜM 03",
+        big: "",
+        title: "Başlık 3",
+        text: "Uzun bir metin yazmak istersen enter ile alt satıra inebilirsin."
+      },
+      {
+        duration: 15,
+        bg: "linear-gradient(145deg, #141e30, #243b55)",
+        tag: "BÖLÜM 04",
+        big: "",
+        title: "Başlık 4",
+        text: "Dördüncü slaytın yazısı."
+      },
+      {
+        duration: 16,
+        bg: "linear-gradient(145deg, #2b1055, #7597de)",
+        tag: "BÖLÜM 05",
+        big: "",
+        title: "Başlık 5",
+        text: "Beşinci slaytın yazısı."
+      },
+      {
+        duration: 15,
+        bg: "linear-gradient(145deg, #134e5e, #71b280)",
+        tag: "BÖLÜM 06",
+        big: "",
+        title: "Başlık 6",
+        text: "Altıncı slaytın yazısı."
+      },
+      {
+        duration: 16,
+        bg: "linear-gradient(145deg, #3a1c71, #d76d77, #ffaf7b)",
+        tag: "BÖLÜM 07",
+        big: "",
+        title: "Başlık 7",
+        text: "Yedinci slaytın yazısı."
+      },
+      {
+        duration: 15,
+        bg: "linear-gradient(145deg, #09203f, #537895)",
+        tag: "BÖLÜM 08",
+        big: "",
+        title: "Başlık 8",
+        text: "Sekizinci slaytın yazısı."
+      },
+      {
+        duration: 15,
+        bg: "linear-gradient(145deg, #360033, #0b8793)",
+        tag: "BÖLÜM 09",
+        big: "",
+        title: "Başlık 9",
+        text: "Dokuzuncu slaytın yazısı."
+      },
+      {
+        duration: 15,
+        bg: "linear-gradient(145deg, #232526, #414345)",
+        tag: "BÖLÜM 10",
+        big: "",
+        title: "Başlık 10",
+        text: "Onuncu slaytın yazısı."
+      },
+      {
+        duration: 15,
+        bg: "linear-gradient(145deg, #42275a, #734b6d)",
+        tag: "BÖLÜM 11",
+        big: "",
+        title: "Başlık 11",
+        text: "On birinci slaytın yazısı."
+      },
+      {
+        duration: 15,
+        bg: "linear-gradient(145deg, #191414, #1db954)",
+        tag: "FİNAL",
+        big: "",
+        title: "Son Söz",
+        text: "Kapanış yazını buraya yazabilirsin."
+      }
+    ];
+
+    // =====================================================
+    // OYNATICI MANTIĞI (Buraya dokunmana gerek yok)
+    // =====================================================
+    const app = document.getElementById("app");
+    const progressWrapper = document.getElementById("progress-wrapper");
+    const slideContent = document.getElementById("slide-content");
+    const slideTag = document.getElementById("slide-tag");
+    const slideBig = document.getElementById("slide-big");
+    const slideTitle = document.getElementById("slide-title");
+    const slideText = document.getElementById("slide-text");
+    const startScreen = document.getElementById("start-screen");
+    const endScreen = document.getElementById("end-screen");
+    const startBtn = document.getElementById("start-btn");
+    const replayBtn = document.getElementById("replay-btn");
+    const muteBtn = document.getElementById("mute-btn");
+    const bgMusic = document.getElementById("bg-music");
+    const tapLeft = document.getElementById("tap-left");
+    const tapRight = document.getElementById("tap-right");
+
+    let currentIndex = 0;
+    let isPaused = false;
+    let isRunning = false;
+    let elapsedMs = 0;
+    let lastTimestamp = null;
+    let rafId = null;
+
+    // İlerleme çubuklarını oluştur
+    SLIDES.forEach(() => {
+      const seg = document.createElement("div");
+      seg.className = "progress-segment";
+      const fill = document.createElement("div");
+      fill.className = "progress-fill";
+      seg.appendChild(fill);
+      progressWrapper.appendChild(seg);
+    });
+
+    const fills = Array.from(document.querySelectorAll(".progress-fill"));
+
+    function updateBars(progressRatio) {
+      fills.forEach((fill, idx) => {
+        if (idx < currentIndex) {
+          fill.style.width = "100%";
+        } else if (idx === currentIndex) {
+          fill.style.width = `${Math.min(100, progressRatio * 100)}%`;
+        } else {
+          fill.style.width = "0%";
+        }
+      });
+    }
+
+    function renderSlide(index) {
+      const slide = SLIDES[index];
+      app.style.setProperty("--bg-gradient", slide.bg);
+
+      slideTag.textContent = slide.tag || "";
+      slideTag.style.display = slide.tag ? "block" : "none";
+
+      slideBig.textContent = slide.big || "";
+      slideBig.style.display = slide.big ? "block" : "none";
+
+      slideTitle.textContent = slide.title || "";
+      slideText.textContent = slide.text || "";
+
+      slideContent.classList.remove("active");
+      void slideContent.offsetWidth; // Animasyonu sıfırla
+      slideContent.classList.add("active");
+
+      elapsedMs = 0;
+      lastTimestamp = null;
+      updateBars(0);
+    }
+
+    function tick(timestamp) {
+      if (!isRunning) return;
+      if (lastTimestamp === null) lastTimestamp = timestamp;
+
+      if (!isPaused) {
+        elapsedMs += timestamp - lastTimestamp;
+        const durationMs = SLIDES[currentIndex].duration * 1000;
+        const ratio = elapsedMs / durationMs;
+        updateBars(ratio);
+
+        if (elapsedMs >= durationMs) {
+          nextSlide();
+          return;
+        }
+      }
+
+      lastTimestamp = timestamp;
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function startLoop() {
+      cancelAnimationFrame(rafId);
+      lastTimestamp = null;
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function nextSlide() {
+      if (currentIndex < SLIDES.length - 1) {
+        currentIndex++;
+        renderSlide(currentIndex);
+        startLoop();
+      } else {
+        isRunning = false;
+        cancelAnimationFrame(rafId);
+        updateBars(1);
+        endScreen.classList.remove("hidden");
+      }
+    }
+
+    function prevSlide() {
+      if (currentIndex > 0) {
+        currentIndex--;
+      }
+      renderSlide(currentIndex);
+      startLoop();
+    }
+
+    function startExperience() {
+      startScreen.classList.add("hidden");
+      endScreen.classList.add("hidden");
+      currentIndex = 0;
+      isRunning = true;
+      isPaused = false;
+      renderSlide(0);
+      startLoop();
+
+      bgMusic.currentTime = 0;
+      bgMusic.play().catch(() => {
+        // muzik.mp3 eklenmemişse sessizce devam et
+      });
+    }
+
+    startBtn.addEventListener("click", startExperience);
+    replayBtn.addEventListener("click", startExperience);
+
+    // Ses aç/kapa
+    muteBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      bgMusic.muted = !bgMusic.muted;
+      muteBtn.textContent = bgMusic.muted ? "Ses: Kapalı" : "Ses: Açık";
+    });
+
+    // Basılı tutunca duraklatma ve dokunarak geçiş
+    let holdTimer = null;
+    let didHold = false;
+
+    function attachZoneEvents(zone, onTap) {
+      const startHold = () => {
+        didHold = false;
+        holdTimer = setTimeout(() => {
+          didHold = true;
+          isPaused = true;
+        }, 180);
+      };
+
+      const endHold = (e) => {
+        e.preventDefault();
+        clearTimeout(holdTimer);
+        if (didHold) {
+          isPaused = false;
+        } else if (isRunning) {
+          onTap();
+        }
+      };
+
+      zone.addEventListener("touchstart", startHold, { passive: true });
+      zone.addEventListener("touchend", endHold);
+      zone.addEventListener("mousedown", startHold);
+      zone.addEventListener("mouseup", endHold);
+    }
+
+    attachZoneEvents(tapLeft, prevSlide);
+    attachZoneEvents(tapRight, nextSlide);
+  </script>
+</body>
+</html>
